@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数独游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        danger: '#EF4444',
+                        neutral: '#F3F4F6',
+                        'neutral-dark': '#9CA3AF',
+                        'sudoku-border': '#6B7280',
+                        'sudoku-thick': '#1F2937'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .sudoku-cell {
+                @apply w-12 h-12 md:w-14 md:h-14 flex items-center justify-center text-xl md:text-2xl font-medium border border-sudoku-border transition-all duration-200;
+            }
+            .sudoku-cell-thick-right {
+                @apply border-r-2 border-sudoku-thick;
+            }
+            .sudoku-cell-thick-bottom {
+                @apply border-b-2 border-sudoku-thick;
+            }
+            .number-key {
+                @apply w-12 h-12 md:w-14 md:h-14 rounded-lg flex items-center justify-center text-xl md:text-2xl font-bold bg-primary text-white cursor-pointer transition-all duration-200 hover:bg-primary/80 active:scale-95;
+            }
+            .difficulty-btn {
+                @apply px-4 py-2 rounded-md text-white font-medium transition-all duration-200;
+            }
+            .control-btn {
+                @apply px-4 py-2 rounded-md bg-neutral hover:bg-neutral-dark hover:text-white transition-all duration-200;
+            }
+            .timer-input {
+                @apply w-24 px-2 py-1 border border-gray-300 rounded text-center;
+            }
+            .error-icon {
+                @apply inline-block w-5 h-5 text-danger mr-1;
+            }
+            .bluetooth-btn {
+                @apply px-4 py-2 rounded-md transition-all duration-200 flex items-center gap-2;
+            }
+            .bluetooth-connected {
+                @apply bg-green-500 text-white hover:bg-green-600;
+            }
+            .bluetooth-disconnected {
+                @apply bg-gray-500 text-white hover:bg-gray-600;
+            }
+            .archive-item {
+                @apply flex justify-between items-center p-3 border rounded-lg mb-2 hover:bg-gray-50;
+            }
+            .archive-info {
+                @apply flex-1;
+            }
+            .archive-actions {
+                @apply flex gap-2;
+            }
+            .archive-btn {
+                @apply p-1.5 rounded hover:bg-gray-200 transition-colors;
+            }
+            .language-btn {
+                @apply px-3 py-1.5 rounded-md text-sm transition-all duration-200 border;
+            }
+            .language-btn-active {
+                @apply bg-primary text-white border-primary;
+            }
+            .language-btn-inactive {
+                @apply bg-white text-gray-700 border-gray-300 hover:bg-gray-100;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center p-4 md:p-8">
+    <div class="max-w-6xl w-full flex flex-col lg:flex-row gap-8">
+        <!-- 游戏标题和控制区 -->
+        <div class="w-full lg:w-2/3">
+            <h1 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold text-center text-gray-800 mb-6" data-i18n="sudoku_challenge">数独挑战</h1>
+            
+            <!-- 控制区域 -->
+            <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+                <div class="flex flex-wrap gap-2">
+                    <button id="start-btn" class="control-btn">
+                        <i class="fa fa-play mr-1"></i> <span data-i18n="start_new_game">开始新游戏</span>
+                    </button>
+                    <button id="reset-btn" class="control-btn">
+                        <i class="fa fa-refresh mr-1"></i> <span data-i18n="reset">重置</span>
+                    </button>
+                    <button id="erase-btn" class="control-btn">
+                        <i class="fa fa-eraser mr-1"></i> <span data-i18n="erase">清除</span>
+                    </button>
+                    <button id="save-btn" class="control-btn">
+                        <i class="fa fa-save mr-1"></i> <span data-i18n="save_game">保存游戏</span>
+                    </button>
+                    <button id="load-btn" class="control-btn">
+                        <i class="fa fa-folder-open mr-1"></i> <span data-i18n="load_save">加载存档</span>
+                    </button>
+                    <button id="ranking-btn" class="control-btn">
+                        <i class="fa fa-trophy mr-1"></i> <span data-i18n="ranking">排行榜</span>
+                    </button>
+                    <button id="toggle-speech-btn" class="control-btn">
+                        <i class="fa fa-volume-up mr-1"></i> <span data-i18n="speech_toggle">语音开关</span>
+                    </button>
+                    <!-- 蓝牙控制按钮 -->
+                    <button id="bluetooth-btn" class="bluetooth-btn bluetooth-disconnected">
+                        <i class="fa fa-bluetooth"></i> <span data-i18n="bluetooth_connect">蓝牙连接</span>
+                    </button>
+                    
+                    <!-- 语言切换按钮 -->
+                    <div class="flex gap-1 ml-2">
+                        <button class="language-btn language-btn-active" data-lang="zh-CN">中</button>
+                        <button class="language-btn language-btn-inactive" data-lang="en">En</button>
+                        <button class="language-btn language-btn-inactive" data-lang="zh-YUE">粤</button>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <div class="text-gray-700 font-medium">
+                        <span id="timer-display">00:00</span>
+                    </div>
+                    <div class="text-gray-700 font-medium text-danger flex items-center">
+                        <span class="error-icon"><i class="fa fa-times-circle"></i></span>
+                        <span data-i18n="errors">错误:</span> <span id="error-count">0</span>
+                    </div>
+                    <!-- 蓝牙状态显示 -->
+                    <div id="bluetooth-status" class="text-gray-700 font-medium hidden items-center">
+                        <i class="fa fa-bluetooth text-gray-500 mr-1"></i>
+                        <span data-i18n="not_connected">未连接</span>
+                    </div>
+                    <div id="countdown-settings" class="hidden items-center gap-2">
+                        <input type="number" id="countdown-input" class="timer-input" min="1" max="60" value="10">
+                        <span class="text-sm text-gray-600" data-i18n="minutes">分钟</span>
+                    </div>
+                    <button id="timer-toggle" class="control-btn text-sm px-2">
+                        <i class="fa fa-clock-o mr-1"></i> <span data-i18n="countdown">倒计时</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 难度选择 -->
+            <div class="mb-6">
+                <label class="block text-gray-700 font-medium mb-2" data-i18n="difficulty">难度:</label>
+                <div class="flex gap-2 flex-wrap">
+                    <button class="difficulty-btn bg-red-600" data-difficulty="5" data-i18n="difficulty_5">5级 (大师)</button>
+                    <button class="difficulty-btn bg-orange-500" data-difficulty="4" data-i18n="difficulty_4">4级 (困难)</button>
+                    <button class="difficulty-btn bg-yellow-500" data-difficulty="3" data-i18n="difficulty_3">3级 (中等)</button>
+                    <button class="difficulty-btn bg-blue-500" data-difficulty="2" data-i18n="difficulty_2">2级 (简单)</button>
+                    <button class="difficulty-btn bg-green-500" data-difficulty="1" data-i18n="difficulty_1">1级 (入门)</button>
+                </div>
+            </div>
+            
+            <!-- 数独棋盘 -->
+            <div id="sudoku-board" class="grid grid-cols-9 gap-0 mx-auto w-fit border-2 border-sudoku-thick p-1 select-none">
+                <!-- 数独格子将通过JS动态生成 -->
+            </div>
+        </div>
+        
+        <!-- 侧边数字键盘和说明 -->
+        <div class="w-full lg:w-1/3 flex flex-col items-center justify-start">
+            <h2 class="text-xl font-bold text-gray-800 mb-4" data-i18n="number_pad">数字键盘</h2>
+            <div class="grid grid-cols-3 gap-2 mb-6">
+                <div class="number-key" data-number="1">1</div>
+                <div class="number-key" data-number="2">2</div>
+                <div class="number-key" data-number="3">3</div>
+                <div class="number-key" data-number="4">4</div>
+                <div class="number-key" data-number="5">5</div>
+                <div class="number-key" data-number="6">6</div>
+                <div class="number-key" data-number="7">7</div>
+                <div class="number-key" data-number="8">8</div>
+                <div class="number-key" data-number="9">9</div>
+            </div>
+            
+            <div class="bg-white p-4 rounded-lg shadow-md w-full max-w-xs">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700" data-i18n="game_instructions">游戏说明</h3>
+                <ul class="text-gray-600 text-sm space-y-2">
+                    <li><i class="fa fa-check-circle text-secondary mr-1"></i> <span data-i18n="instruction_1">点击格子选择要填充的位置</span></li>
+                    <li><i class="fa fa-check-circle text-secondary mr-1"></i> <span data-i18n="instruction_2">点击数字键盘输入数字</span></li>
+                    <li><i class="fa fa-check-circle text-secondary mr-1"></i> <span data-i18n="instruction_3">每一行、列和3×3宫格内数字1-9不重复</span></li>
+                    <li><i class="fa fa-check-circle text-secondary mr-1"></i> <span data-i18n="instruction_4">可保存游戏进度，随时加载继续</span></li>
+                    <li><i class="fa fa-check-circle text-secondary mr-1"></i> <span data-i18n="instruction_5">可切换正向计时/倒计时模式</span></li>
+                    <li><i class="fa fa-check-circle text-secondary mr-1"></i> <span data-i18n="instruction_6">可通过蓝牙连接外部语音模块</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 胜利提示模态框 -->
+    <div id="win-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-8 rounded-xl text-center max-w-md w-full">
+            <h2 class="text-2xl font-bold text-secondary mb-2" data-i18n="congratulations">恭喜完成!</h2>
+            <p class="text-gray-600 mb-4" data-i18n="solved_puzzle">你成功解决了这个数独难题</p>
+            <p class="text-gray-700 mb-2" data-i18n="time_spent">用时: <span id="win-time" class="font-bold"></span></p>
+            <p class="text-gray-700 mb-6 flex items-center justify-center">
+                <span class="error-icon inline-block mr-2"><i class="fa fa-times-circle"></i></span>
+                <span data-i18n="error_count">错误次数:</span> <span id="win-errors" class="font-bold text-danger"></span>
+            </p>
+            <div class="mb-6">
+                <label class="block text-gray-700 mb-2" data-i18n="enter_name">输入你的名字:</label>
+                <input type="text" id="player-name" class="px-3 py-2 border border-gray-300 rounded-md w-full" placeholder="你的名字" data-i18n-placeholder="your_name">
+            </div>
+            <button id="save-score-btn" class="bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-primary/80 transition-colors">
+                <span data-i18n="save_score">保存成绩</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- 排行榜模态框 -->
+    <div id="ranking-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-8 rounded-xl max-w-md w-full">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center" data-i18n="score_ranking">成绩排行榜</h2>
+            <div class="mb-4">
+                <select id="ranking-difficulty" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    <option value="all" data-i18n="all_difficulties">所有难度</option>
+                    <option value="5" data-i18n="difficulty_5">5级 (大师)</option>
+                    <option value="4" data-i18n="difficulty_4">4级 (困难)</option>
+                    <option value="3" data-i18n="difficulty_3">3级 (中等)</option>
+                    <option value="2" data-i18n="difficulty_2">2级 (简单)</option>
+                    <option value="1" data-i18n="difficulty_1">1级 (入门)</option>
+                </select>
+            </div>
+            <div id="ranking-list" class="max-h-80 overflow-y-auto space-y-2 mb-6">
+                <!-- 排行榜内容将通过JS动态生成 -->
+            </div>
+            <button id="close-ranking-btn" class="bg-gray-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-gray-700 transition-colors w-full">
+                <span data-i18n="close">关闭</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- 蓝牙设备选择模态框 -->
+    <div id="bluetooth-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-xl max-w-md w-full">
+            <h2 class="text-xl font-bold text-gray-800 mb-4 text-center" data-i18n="select_bluetooth_device">选择蓝牙设备</h2>
+            <div id="bluetooth-devices" class="max-h-60 overflow-y-auto space-y-2 mb-4">
+                <!-- 蓝牙设备列表将通过JS动态生成 -->
+            </div>
+            <div id="bluetooth-loading" class="text-center py-4 text-gray-500 hidden">
+                <i class="fa fa-spinner fa-spin mr-2"></i> <span data-i18n="searching_devices">正在搜索设备...</span>
+            </div>
+            <div id="bluetooth-error" class="text-center py-4 text-danger hidden">
+                <i class="fa fa-exclamation-circle mr-2"></i> <span data-i18n="no_bluetooth_devices">无法搜索到蓝牙设备</span>
+            </div>
+            <button id="close-bluetooth-btn" class="bg-gray-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-gray-700 transition-colors w-full">
+                <span data-i18n="close">关闭</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- 存档列表模态框 -->
+    <div id="archive-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-xl max-w-md w-full">
+            <h2 class="text-xl font-bold text-gray-800 mb-4 text-center" data-i18n="game_saves">游戏存档</h2>
+            <div id="archive-list" class="max-h-60 overflow-y-auto space-y-2 mb-4">
+                <!-- 存档列表将通过JS动态生成 -->
+            </div>
+            <div id="no-archives" class="text-center py-4 text-gray-500 hidden">
+                <i class="fa fa-folder-open-o mr-2"></i> <span data-i18n="no_saves">暂无游戏存档</span>
+            </div>
+            <div class="flex gap-2">
+                <button id="close-archive-btn" class="bg-gray-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-gray-700 transition-colors flex-1">
+                    <span data-i18n="close">关闭</span>
+                </button>
+                <button id="new-archive-btn" class="bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-primary/80 transition-colors flex-1">
+                    <i class="fa fa-plus mr-1"></i> <span data-i18n="new_save">新建存档</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 存档命名模态框 -->
+    <div id="archive-name-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-xl max-w-md w-full">
+            <h2 class="text-xl font-bold text-gray-800 mb-4 text-center" data-i18n="name_save">命名存档</h2>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2" data-i18n="enter_save_name">请输入存档名称:</label>
+                <input type="text" id="archive-name-input" class="px-3 py-2 border border-gray-300 rounded-md w-full" placeholder="例如：我的中等难度游戏" data-i18n-placeholder="save_name_example">
+            </div>
+            <div class="flex gap-2">
+                <button id="cancel-archive-name-btn" class="bg-gray-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-gray-700 transition-colors flex-1">
+                    <span data-i18n="cancel">取消</span>
+                </button>
+                <button id="confirm-archive-name-btn" class="bg-primary text-white px-6 py-2 rounded-lg font-medium hover:bg-primary/80 transition-colors flex-1">
+                    <span data-i18n="confirm">确认</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 语言资源 - 中文、英文、粤语
+            const translations = {
+                "zh-CN": {
+                    // 界面文本
+                    "sudoku_challenge": "数独挑战",
+                    "start_new_game": "开始新游戏",
+                    "reset": "重置",
+                    "erase": "清除",
+                    "save_game": "保存游戏",
+                    "load_save": "加载存档",
+                    "ranking": "排行榜",
+                    "speech_toggle": "语音开关",
+                    "bluetooth_connect": "蓝牙连接",
+                    "errors": "错误:",
+                    "not_connected": "未连接",
+                    "minutes": "分钟",
+                    "countdown": "倒计时",
+                    "difficulty": "难度:",
+                    "difficulty_1": "1级 (入门)",
+                    "difficulty_2": "2级 (简单)",
+                    "difficulty_3": "3级 (中等)",
+                    "difficulty_4": "4级 (困难)",
+                    "difficulty_5": "5级 (大师)",
+                    "number_pad": "数字键盘",
+                    "game_instructions": "游戏说明",
+                    "instruction_1": "点击格子选择要填充的位置",
+                    "instruction_2": "点击数字键盘输入数字",
+                    "instruction_3": "每一行、列和3×3宫格内数字1-9不重复",
+                    "instruction_4": "可保存游戏进度，随时加载继续",
+                    "instruction_5": "可切换正向计时/倒计时模式",
+                    "instruction_6": "可通过蓝牙连接外部语音模块",
+                    "congratulations": "恭喜完成!",
+                    "solved_puzzle": "你成功解决了这个数独难题",
+                    "time_spent": "用时:",
+                    "error_count": "错误次数:",
+                    "enter_name": "输入你的名字:",
+                    "your_name": "你的名字",
+                    "save_score": "保存成绩",
+                    "score_ranking": "成绩排行榜",
+                    "all_difficulties": "所有难度",
+                    "close": "关闭",
+                    "select_bluetooth_device": "选择蓝牙设备",
+                    "searching_devices": "正在搜索设备...",
+                    "no_bluetooth_devices": "无法搜索到蓝牙设备",
+                    "game_saves": "游戏存档",
+                    "no_saves": "暂无游戏存档",
+                    "new_save": "新建存档",
+                    "name_save": "命名存档",
+                    "enter_save_name": "请输入存档名称:",
+                    "save_name_example": "例如：我的中等难度游戏",
+                    "cancel": "取消",
+                    "confirm": "确认",
+                    
+                    // 语音提示
+                    "speech_welcome": "欢迎来到数独挑战游戏，请点击开始新游戏",
+                    "speech_difficulty_selected": "已选择难度{difficulty}",
+                    "speech_game_started": "已开始难度为{difficulty}的数独游戏",
+                    "speech_number_correct": "{number}，正确",
+                    "speech_number_incorrect": "{number}，错误",
+                    "speech_cleared": "已清除",
+                    "speech_game_reset": "游戏已重置",
+                    "speech_timer_countdown": "已切换到倒计时模式",
+                    "speech_timer_stopwatch": "已切换到正向计时模式",
+                    "speech_speech_on": "语音功能已开启",
+                    "speech_speech_off": "语音功能已关闭",
+                    "speech_game_completed": "恭喜你完成了数独挑战！",
+                    "speech_score_saved": "恭喜您，成绩已保存",
+                    "speech_save_first": "请先开始游戏再保存",
+                    "speech_save_named": "游戏已保存为 {name}",
+                    "speech_load_failed": "未找到该存档",
+                    "speech_loaded_save": "已加载存档: {name}",
+                    "speech_save_deleted": "存档已删除",
+                    "speech_bluetooth_failed": "蓝牙设备搜索失败",
+                    "speech_bluetooth_connected": "已连接到{device}",
+                    "speech_bluetooth_disconnected": "蓝牙已断开连接",
+                    "speech_bluetooth_generic": "已通过通用服务连接到蓝牙设备",
+                    "speech_bluetooth_send_failed": "蓝牙发送失败",
+                    "speech_time_remaining": "剩余10秒",
+                    "speech_time_out": "时间到！游戏结束。"
+                },
+                "en": {
+                    // Interface text
+                    "sudoku_challenge": "Sudoku Challenge",
+                    "start_new_game": "Start New Game",
+                    "reset": "Reset",
+                    "erase": "Erase",
+                    "save_game": "Save Game",
+                    "load_save": "Load Save",
+                    "ranking": "Ranking",
+                    "speech_toggle": "Speech",
+                    "bluetooth_connect": "Bluetooth",
+                    "errors": "Errors:",
+                    "not_connected": "Not connected",
+                    "minutes": "mins",
+                    "countdown": "Countdown",
+                    "difficulty": "Difficulty:",
+                    "difficulty_1": "Level 1 (Easy)",
+                    "difficulty_2": "Level 2 (Medium)",
+                    "difficulty_3": "Level 3 (Intermediate)",
+                    "difficulty_4": "Level 4 (Hard)",
+                    "difficulty_5": "Level 5 (Expert)",
+                    "number_pad": "Number Pad",
+                    "game_instructions": "Game Instructions",
+                    "instruction_1": "Click on a cell to select it",
+                    "instruction_2": "Click on numbers to fill the selected cell",
+                    "instruction_3": "Each row, column and 3×3 box must contain numbers 1-9 without repetition",
+                    "instruction_4": "You can save your progress and resume later",
+                    "instruction_5": "Toggle between stopwatch and countdown modes",
+                    "instruction_6": "Connect to external voice modules via Bluetooth",
+                    "congratulations": "Congratulations!",
+                    "solved_puzzle": "You have successfully solved the Sudoku puzzle",
+                    "time_spent": "Time spent:",
+                    "error_count": "Errors:",
+                    "enter_name": "Enter your name:",
+                    "your_name": "Your name",
+                    "save_score": "Save Score",
+                    "score_ranking": "Score Ranking",
+                    "all_difficulties": "All difficulties",
+                    "close": "Close",
+                    "select_bluetooth_device": "Select Bluetooth Device",
+                    "searching_devices": "Searching for devices...",
+                    "no_bluetooth_devices": "No Bluetooth devices found",
+                    "game_saves": "Game Saves",
+                    "no_saves": "No game saves available",
+                    "new_save": "New Save",
+                    "name_save": "Name Your Save",
+                    "enter_save_name": "Please enter a name for your save:",
+                    "save_name_example": "e.g. My intermediate game",
+                    "cancel": "Cancel",
+                    "confirm": "Confirm",
+                    
+                    // Speech prompts
+                    "speech_welcome": "Welcome to Sudoku Challenge. Please click to start a new game",
+                    "speech_difficulty_selected": "Difficulty {difficulty} selected",
+                    "speech_game_started": "Started Sudoku game with difficulty {difficulty}",
+                    "speech_number_correct": "{number}, correct",
+                    "speech_number_incorrect": "{number}, incorrect",
+                    "speech_cleared": "Cleared",
+                    "speech_game_reset": "Game reset",
+                    "speech_timer_countdown": "Switched to countdown mode",
+                    "speech_timer_stopwatch": "Switched to stopwatch mode",
+                    "speech_speech_on": "Speech enabled",
+                    "speech_speech_off": "Speech disabled",
+                    "speech_game_completed": "Congratulations! You've completed the Sudoku challenge!",
+                    "speech_score_saved": "Congratulations, your score has been saved",
+                    "speech_save_first": "Please start a game before saving",
+                    "speech_save_named": "Game saved as {name}",
+                    "speech_load_failed": "Save not found",
+                    "speech_loaded_save": "Loaded save: {name}",
+                    "speech_save_deleted": "Save deleted",
+                    "speech_bluetooth_failed": "Bluetooth device search failed",
+                    "speech_bluetooth_connected": "Connected to {device}",
+                    "speech_bluetooth_disconnected": "Bluetooth disconnected",
+                    "speech_bluetooth_generic": "Connected via generic service",
+                    "speech_bluetooth_send_failed": "Bluetooth transmission failed",
+                    "speech_time_remaining": "10 seconds remaining",
+                    "speech_time_out": "Time's up! Game over."
+                },
+                "zh-YUE": {
+                    // 界面文本
+                    "sudoku_challenge": "數獨挑戰",
+                    "start_new_game": "開始新遊戲",
+                    "reset": "重置",
+                    "erase": "清除",
+                    "save_game": "保存遊戲",
+                    "load_save": "加載存檔",
+                    "ranking": "排行榜",
+                    "speech_toggle": "語音開關",
+                    "bluetooth_connect": "藍牙連接",
+                    "errors": "錯誤:",
+                    "not_connected": "未連接",
+                    "minutes": "分鐘",
+                    "countdown": "倒計時",
+                    "difficulty": "難度:",
+                    "difficulty_1": "1級 (入門)",
+                    "difficulty_2": "2級 (簡單)",
+                    "difficulty_3": "3級 (中等)",
+                    "difficulty_4": "4級 (困難)",
+                    "difficulty_5": "5級 (大師)",
+                    "number_pad": "數字鍵盤",
+                    "game_instructions": "遊戲說明",
+                    "instruction_1": "點擊格子選擇要填充嘅位置",
+                    "instruction_2": "點擊數字鍵盤輸入數字",
+                    "instruction_3": "每一行、列同3×3宮格入面數字1-9唔重複",
+                    "instruction_4": "可以保存遊戲進度，隨時加載繼續",
+                    "instruction_5": "可以切換正向計時/倒計時模式",
+                    "instruction_6": "可以通過藍牙連接外部語音模塊",
+                    "congratulations": "恭喜完成!",
+                    "solved_puzzle": "你成功解決咗呢個數獨難題",
+                    "time_spent": "用時:",
+                    "error_count": "錯誤次數:",
+                    "enter_name": "輸入你嘅名字:",
+                    "your_name": "你嘅名字",
+                    "save_score": "保存成績",
+                    "score_ranking": "成績排行榜",
+                    "all_difficulties": "所有難度",
+                    "close": "關閉",
+                    "select_bluetooth_device": "選擇藍牙設備",
+                    "searching_devices": "正在搜索設備...",
+                    "no_bluetooth_devices": "無法搜索到藍牙設備",
+                    "game_saves": "遊戲存檔",
+                    "no_saves": "暫無遊戲存檔",
+                    "new_save": "新建存檔",
+                    "name_save": "命名存檔",
+                    "enter_save_name": "請輸入存檔名稱:",
+                    "save_name_example": "例如：我嘅中等難度遊戲",
+                    "cancel": "取消",
+                    "confirm": "確認",
+                    
+                    // 語音提示
+                    "speech_welcome": "歡迎來到數獨挑戰遊戲，請點擊開始新遊戲",
+                    "speech_difficulty_selected": "已選擇難度{difficulty}",
+                    "speech_game_started": "已開始難度為{difficulty}嘅數獨遊戲",
+                    "speech_number_correct": "{number}，正確",
+                    "speech_number_incorrect": "{number}，錯誤",
+                    "speech_cleared": "已清除",
+                    "speech_game_reset": "遊戲已重置",
+                    "speech_timer_countdown": "已切換到倒計時模式",
+                    "speech_timer_stopwatch": "已切換到正向計時模式",
+                    "speech_speech_on": "語音功能已開啟",
+                    "speech_speech_off": "語音功能已關閉",
+                    "speech_game_completed": "恭喜你完成咗數獨挑戰！",
+                    "speech_score_saved": "恭喜你，成績已保存",
+                    "speech_save_first": "請先開始遊戲再保存",
+                    "speech_save_named": "遊戲已保存為 {name}",
+                    "speech_load_failed": "未找到該存檔",
+                    "speech_loaded_save": "已加載存檔: {name}",
+                    "speech_save_deleted": "存檔已刪除",
+                    "speech_bluetooth_failed": "藍牙設備搜索失敗",
+                    "speech_bluetooth_connected": "已連接到{device}",
+                    "speech_bluetooth_disconnected": "藍牙已斷開連接",
+                    "speech_bluetooth_generic": "已通過通用服務連接到藍牙設備",
+                    "speech_bluetooth_send_failed": "藍牙發送失敗",
+                    "speech_time_remaining": "剩餘10秒",
+                    "speech_time_out": "時間到！遊戲結束。"
+                }
+            };
+            
+            // 游戏状态变量
+            let sudokuBoard = [];
+            let originalBoard = [];
+            let solutionBoard = [];
+            let selectedCell = null;
+            let isPlaying = false;
+            let timerInterval = null;
+            let timeElapsed = 0;
+            let isCountdown = false;
+            let countdownTime = 600; // 默认10分钟，单位：秒
+            let currentDifficulty = 3; // 默认中等难度(3级)
+            let speechEnabled = true; // 语音功能开关
+            let errorCount = 0; // 错误计数器
+            let currentLanguage = 'zh-CN'; // 当前语言
+            
+            // 存档相关变量
+            let archives = [];
+            const MAX_ARCHIVES = 5; // 最大存档数量限制
+            let currentArchiveId = null; // 当前加载的存档ID
+            
+            // 蓝牙相关变量
+            let bluetoothDevice = null;
+            let bluetoothServer = null;
+            let bluetoothCharacteristic = null;
+            let isBluetoothConnected = false;
+            
+            // ESP32蓝牙模块服务UUID
+            const ESP32_SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+            const ESP32_CHARACTERISTIC_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+            
+            // 语音合成相关变量
+            const speechSynthesis = window.speechSynthesis;
+            let voices = [];
+            let currentVoice = null; // 当前语言对应的语音
+            
+            // 难度级别对应的挖空数量（数字越大难度越高）
+            const difficultyLevels = {
+                1: 20,  // 入门
+                2: 30,  // 简单
+                3: 40,  // 中等
+                4: 50,  // 困难
+                5: 60   // 大师
+            };
+            
+            // 获取DOM元素
+            const sudokuBoardEl = document.getElementById('sudoku-board');
+            const timerDisplay = document.getElementById('timer-display');
+            const errorCountEl = document.getElementById('error-count');
+            const timerToggle = document.getElementById('timer-toggle');
+            const countdownSettings = document.getElementById('countdown-settings');
+            const countdownInput = document.getElementById('countdown-input');
+            const startBtn = document.getElementById('start-btn');
+            const resetBtn = document.getElementById('reset-btn');
+            const eraseBtn = document.getElementById('erase-btn');
+            const saveBtn = document.getElementById('save-btn');
+            const loadBtn = document.getElementById('load-btn');
+            const rankingBtn = document.getElementById('ranking-btn');
+            const toggleSpeechBtn = document.getElementById('toggle-speech-btn');
+            const numberKeys = document.querySelectorAll('.number-key');
+            const difficultyBtns = document.querySelectorAll('[data-difficulty]');
+            const winModal = document.getElementById('win-modal');
+            const winTime = document.getElementById('win-time');
+            const winErrors = document.getElementById('win-errors');
+            const playerNameInput = document.getElementById('player-name');
+            const saveScoreBtn = document.getElementById('save-score-btn');
+            const rankingModal = document.getElementById('ranking-modal');
+            const rankingList = document.getElementById('ranking-list');
+            const rankingDifficulty = document.getElementById('ranking-difficulty');
+            const closeRankingBtn = document.getElementById('close-ranking-btn');
+            
+            // 蓝牙相关DOM元素
+            const bluetoothBtn = document.getElementById('bluetooth-btn');
+            const bluetoothStatus = document.getElementById('bluetooth-status');
+            const bluetoothModal = document.getElementById('bluetooth-modal');
+            const bluetoothDevices = document.getElementById('bluetooth-devices');
+            const bluetoothLoading = document.getElementById('bluetooth-loading');
+            const bluetoothError = document.getElementById('bluetooth-error');
+            const closeBluetoothBtn = document.getElementById('close-bluetooth-btn');
+            
+            // 存档相关DOM元素
+            const archiveModal = document.getElementById('archive-modal');
+            const archiveList = document.getElementById('archive-list');
+            const noArchivesEl = document.getElementById('no-archives');
+            const closeArchiveBtn = document.getElementById('close-archive-btn');
+            const newArchiveBtn = document.getElementById('new-archive-btn');
+            const archiveNameModal = document.getElementById('archive-name-modal');
+            const archiveNameInput = document.getElementById('archive-name-input');
+            const cancelArchiveNameBtn = document.getElementById('cancel-archive-name-btn');
+            const confirmArchiveNameBtn = document.getElementById('confirm-archive-name-btn');
+            
+            // 语言切换相关DOM元素
+            const languageBtns = document.querySelectorAll('.language-btn');
+            
+            // 初始化语音合成
+            function initSpeech() {
+                // 加载可用语音
+                function loadVoices() {
+                    voices = speechSynthesis.getVoices();
+                    // 根据当前语言更新语音
+                    updateVoiceForLanguage(currentLanguage);
+                }
+                
+                // 当语音列表加载完成时
+                speechSynthesis.onvoiceschanged = loadVoices;
+                
+                // 初始化加载
+                loadVoices();
+            }
+            
+            // 根据当前语言更新语音
+            function updateVoiceForLanguage(lang) {
+                currentVoice = null;
+                
+                if (lang === 'zh-CN') {
+                    // 寻找中文语音
+                    currentVoice = voices.find(voice => 
+                        voice.lang.includes('zh-CN') || 
+                        voice.lang.includes('zh') ||
+                        voice.name.includes('Chinese')
+                    );
+                } else if (lang === 'en') {
+                    // 寻找英文语音
+                    currentVoice = voices.find(voice => 
+                        voice.lang.includes('en-') || 
+                        voice.name.includes('English')
+                    );
+                } else if (lang === 'zh-YUE') {
+                    // 寻找粤语语音
+                    currentVoice = voices.find(voice => 
+                        voice.lang.includes('zh-HK') ||
+                        voice.name.includes('Cantonese') ||
+                        voice.name.includes('Yue')
+                    );
+                    
+                    // 如果找不到粤语语音，尝试使用中文语音
+                    if (!currentVoice) {
+                        currentVoice = voices.find(voice => 
+                            voice.lang.includes('zh') ||
+                            voice.name.includes('Chinese')
+                        );
+                    }
+                }
+                
+                // 如果找不到特定语言的语音，使用默认语音
+                if (!currentVoice && voices.length > 0) {
+                    currentVoice = voices[0];
+                }
+            }
+            
+            // 翻译文本函数
+            function translate(key, replacements = {}) {
+                let text = translations[currentLanguage][key] || translations['zh-CN'][key] || key;
+                
+                // 替换占位符
+                for (const [placeholder, value] of Object.entries(replacements)) {
+                    text = text.replace(`{${placeholder}}`, value);
+                }
+                
+                return text;
+            }
+            
+            // 更新界面语言
+            function updateInterfaceLanguage() {
+                // 更新所有带data-i18n属性的元素
+                document.querySelectorAll('[data-i18n]').forEach(element => {
+                    const key = element.getAttribute('data-i18n');
+                    element.textContent = translate(key);
+                });
+                
+                // 更新占位符
+                document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+                    const key = element.getAttribute('data-i18n-placeholder');
+                    element.placeholder = translate(key);
+                });
+                
+                // 更新难度名称映射
+                updateDifficultyNames();
+                
+                // 更新存档列表显示（如果打开）
+                if (!archiveModal.classList.contains('hidden')) {
+                    updateArchiveList();
+                }
+                
+                // 更新排行榜显示（如果打开）
+                if (!rankingModal.classList.contains('hidden')) {
+                    showRanking();
+                }
+                
+                // 根据当前语言更新语音
+                updateVoiceForLanguage(currentLanguage);
+            }
+            
+            // 更新难度名称映射
+            function updateDifficultyNames() {
+                difficultyNames = {
+                    1: translate('difficulty_1'),
+                    2: translate('difficulty_2'),
+                    3: translate('difficulty_3'),
+                    4: translate('difficulty_4'),
+                    5: translate('difficulty_5')
+                };
+            }
+            
+            // 切换语言
+            function switchLanguage(lang) {
+                if (lang === currentLanguage) return;
+                
+                // 更新按钮状态
+                languageBtns.forEach(btn => {
+                    if (btn.dataset.lang === lang) {
+                        btn.classList.remove('language-btn-inactive');
+                        btn.classList.add('language-btn-active');
+                    } else {
+                        btn.classList.remove('language-btn-active');
+                        btn.classList.add('language-btn-inactive');
+                    }
+                });
+                
+                // 更新当前语言并刷新界面
+                currentLanguage = lang;
+                updateInterfaceLanguage();
+                
+                // 语音提示语言已切换
+                speak(translate('speech_welcome'));
+            }
+            
+            // 语音播报函数 - 同时发送到蓝牙语音模块
+            function speak(textKey, replacements = {}) {
+                // 获取翻译后的文本
+                const text = translate(textKey, replacements);
+                
+                // 1. 浏览器本地播报
+                if (speechEnabled && speechSynthesis) {
+                    // 停止任何正在进行的语音
+                    speechSynthesis.cancel();
+                    
+                    // 创建语音实例
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    
+                    // 设置语音属性
+                    utterance.lang = currentLanguage;
+                    utterance.volume = 1; // 音量 (0-1)
+                    utterance.rate = 1;   // 语速 (0.1-10)
+                    utterance.pitch = 1;  // 音调 (0-2)
+                    
+                    // 如果找到对应语言的语音，使用它
+                    if (currentVoice) {
+                        utterance.voice = currentVoice;
+                    }
+                    
+                    // 播放语音
+                    speechSynthesis.speak(utterance);
+                }
+                
+                // 2. 同步发送到蓝牙语音模块
+                if (isBluetoothConnected) {
+                    sendBluetoothData(`[SPEECH]${text}`);
+                }
+            }
+            
+            // 初始化数独棋盘
+            function initializeBoard() {
+                sudokuBoardEl.innerHTML = '';
+                sudokuBoard = Array(9).fill().map(() => Array(9).fill(0));
+                originalBoard = Array(9).fill().map(() => Array(9).fill(0));
+                solutionBoard = Array(9).fill().map(() => Array(9).fill(0));
+                
+                // 创建格子元素
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        const cell = document.createElement('div');
+                        cell.classList.add('sudoku-cell');
+                        
+                        // 添加粗边框用于分隔3x3宫格
+                        if ((col + 1) % 3 === 0 && col !== 8) {
+                            cell.classList.add('sudoku-cell-thick-right');
+                        }
+                        if ((row + 1) % 3 === 0 && row !== 8) {
+                            cell.classList.add('sudoku-cell-thick-bottom');
+                        }
+                        
+                        cell.dataset.row = row;
+                        cell.dataset.col = col;
+                        
+                        cell.addEventListener('click', () => selectCell(row, col, cell));
+                        sudokuBoardEl.appendChild(cell);
+                    }
+                }
+            }
+            
+            // 选择单元格
+            function selectCell(row, col, cellElement) {
+                // 只有非初始数字的格子可以被选中
+                if (originalBoard[row][col] !== 0) return;
+                
+                // 移除之前选中单元格的样式
+                if (selectedCell) {
+                    selectedCell.element.classList.remove('bg-primary/20');
+                }
+                
+                // 设置新的选中单元格
+                selectedCell = {
+                    row,
+                    col,
+                    element: cellElement
+                };
+                
+                // 添加选中样式
+                cellElement.classList.add('bg-primary/20');
+                
+                // 发送选择位置到蓝牙设备
+                sendBluetoothData(`select:${row},${col}`);
+            }
+            
+            // 生成完整的数独解
+            function generateFullSudoku() {
+                const board = Array(9).fill().map(() => Array(9).fill(0));
+                
+                // 递归填充数独
+                function fillBoard() {
+                    for (let row = 0; row < 9; row++) {
+                        for (let col = 0; col < 9; col++) {
+                            if (board[row][col] === 0) {
+                                // 尝试1-9的随机排列
+                                const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+                                
+                                for (const num of numbers) {
+                                    if (isValidMove(board, row, col, num)) {
+                                        board[row][col] = num;
+                                        
+                                        // 递归填充下一个格子
+                                        if (fillBoard()) {
+                                            return true;
+                                        }
+                                        
+                                        // 回溯
+                                        board[row][col] = 0;
+                                    }
+                                }
+                                
+                                // 没有可用数字，回溯
+                                return false;
+                            }
+                        }
+                    }
+                    
+                    // 棋盘已填满
+                    return true;
+                }
+                
+                fillBoard();
+                return board;
+            }
+            
+            // 检查移动是否有效
+            function isValidMove(board, row, col, num) {
+                // 检查行
+                for (let i = 0; i < 9; i++) {
+                    if (board[row][i] === num) return false;
+                }
+                
+                // 检查列
+                for (let i = 0; i < 9; i++) {
+                    if (board[i][col] === num) return false;
+                }
+                
+                // 检查3x3宫格
+                const startRow = Math.floor(row / 3) * 3;
+                const startCol = Math.floor(col / 3) * 3;
+                
+                for (let i = 0; i < 3; i++) {
+                    for (let j = 0; j < 3; j++) {
+                        if (board[startRow + i][startCol + j] === num) return false;
+                    }
+                }
+                
+                return true;
+            }
+            
+            // 挖空生成谜题
+            function createPuzzle(fullBoard, emptyCells) {
+                const puzzle = fullBoard.map(row => [...row]);
+                let cellsToEmpty = emptyCells;
+                
+                while (cellsToEmpty > 0) {
+                    const row = Math.floor(Math.random() * 9);
+                    const col = Math.floor(Math.random() * 9);
+                    
+                    if (puzzle[row][col] !== 0) {
+                        puzzle[row][col] = 0;
+                        cellsToEmpty--;
+                    }
+                }
+                
+                return puzzle;
+            }
+            
+            // 开始新游戏
+            function startNewGame() {
+                // 停止当前计时器
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                
+                // 重置时间和错误计数
+                timeElapsed = 0;
+                errorCount = 0;
+                currentArchiveId = null;
+                updateTimerDisplay();
+                updateErrorCount();
+                
+                // 生成数独
+                const fullSudoku = generateFullSudoku();
+                solutionBoard = fullSudoku; // 保存解决方案用于验证
+                const emptyCells = difficultyLevels[currentDifficulty];
+                const puzzle = createPuzzle(fullSudoku, emptyCells);
+                
+                // 更新棋盘
+                sudokuBoard = puzzle;
+                originalBoard = puzzle.map(row => [...row]);
+                updateBoardDisplay();
+                
+                // 开始计时
+                isPlaying = true;
+                startTimer();
+                
+                // 语音提示
+                speak('speech_game_started', { difficulty: currentDifficulty });
+                
+                // 发送游戏开始信息到蓝牙设备
+                sendBluetoothData(`start:${currentDifficulty}`);
+            }
+            
+            // 更新错误计数显示
+            function updateErrorCount() {
+                errorCountEl.textContent = errorCount;
+                
+                // 发送错误计数到蓝牙设备
+                sendBluetoothData(`errors:${errorCount}`);
+            }
+            
+            // 更新棋盘显示
+            function updateBoardDisplay() {
+                const cells = sudokuBoardEl.querySelectorAll('.sudoku-cell');
+                
+                cells.forEach((cell, index) => {
+                    const row = Math.floor(index / 9);
+                    const col = index % 9;
+                    const value = sudokuBoard[row][col];
+                    
+                    cell.textContent = value !== 0 ? value : '';
+                    
+                    // 设置初始数字的样式
+                    if (originalBoard[row][col] !== 0) {
+                        cell.classList.add('text-gray-700', 'font-bold');
+                        cell.classList.remove('text-primary', 'text-danger');
+                    } else {
+                        cell.classList.remove('text-gray-700', 'font-bold');
+                        // 保持用户输入的颜色状态
+                    }
+                });
+            }
+            
+            // 输入数字并播报
+            function inputNumber(number) {
+                if (!selectedCell) return;
+                
+                const { row, col, element } = selectedCell;
+                
+                // 不能修改初始数字
+                if (originalBoard[row][col] !== 0) return;
+                
+                // 更新数值
+                sudokuBoard[row][col] = number;
+                element.textContent = number;
+                element.classList.remove('text-danger');
+                element.classList.add('text-primary');
+                
+                // 检查是否正确并播报结果
+                if (number !== solutionBoard[row][col]) {
+                    element.classList.remove('text-primary');
+                    element.classList.add('text-danger');
+                    errorCount++; // 增加错误计数
+                    updateErrorCount(); // 更新错误计数显示
+                    speak('speech_number_incorrect', { number });
+                } else {
+                    speak('speech_number_correct', { number });
+                }
+                
+                // 发送输入的数字到蓝牙设备
+                sendBluetoothData(`input:${row},${col},${number}`);
+                
+                // 检查是否完成
+                checkCompletion();
+            }
+            
+            // 检查是否完成
+            function checkCompletion() {
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (sudokuBoard[row][col] === 0) {
+                            return false; // 还有空格子
+                        }
+                        
+                        // 检查每个数字是否与解决方案一致
+                        if (sudokuBoard[row][col] !== solutionBoard[row][col]) {
+                            return false; // 有错误数字
+                        }
+                    }
+                }
+                
+                // 完成了！
+                isPlaying = false;
+                clearInterval(timerInterval);
+                timerInterval = null;
+                
+                // 如果有当前存档，删除它（游戏已完成）
+                if (currentArchiveId) {
+                    deleteArchive(currentArchiveId);
+                    currentArchiveId = null;
+                }
+                
+                // 语音提示完成
+                speak('speech_game_completed');
+                
+                // 显示胜利模态框，包含错误次数
+                winTime.textContent = formatTime(timeElapsed);
+                winErrors.textContent = errorCount;
+                winModal.classList.remove('hidden');
+                playerNameInput.focus();
+                
+                // 发送完成信息到蓝牙设备
+                sendBluetoothData(`complete:${timeElapsed},${errorCount}`);
+                
+                return true;
+            }
+            
+            // 清除选中单元格的数字
+            function eraseNumber() {
+                if (!selectedCell) return;
+                
+                const { row, col, element } = selectedCell;
+                
+                // 不能清除初始数字
+                if (originalBoard[row][col] !== 0) return;
+                
+                // 清除数值
+                sudokuBoard[row][col] = 0;
+                element.textContent = '';
+                element.classList.remove('text-danger', 'text-primary');
+                
+                // 语音提示
+                speak('speech_cleared');
+                
+                // 发送清除信息到蓝牙设备
+                sendBluetoothData(`erase:${row},${col}`);
+            }
+            
+            // 重置当前游戏
+            function resetGame() {
+                // 恢复初始状态
+                sudokuBoard = originalBoard.map(row => [...row]);
+                updateBoardDisplay();
+                
+                // 重置计时器和错误计数
+                if (isPlaying) {
+                    timeElapsed = 0;
+                    errorCount = 0;
+                    updateTimerDisplay();
+                    updateErrorCount();
+                    
+                    if (timerInterval) {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                    }
+                    
+                    startTimer();
+                }
+                
+                // 语音提示
+                speak('speech_game_reset');
+                
+                // 发送重置信息到蓝牙设备
+                sendBluetoothData("reset");
+            }
+            
+            // 开始计时器
+            function startTimer() {
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                }
+                
+                if (isCountdown) {
+                    // 倒计时模式 - 使用用户设置的时间
+                    countdownTime = parseInt(countdownInput.value) * 60;
+                    timeElapsed = countdownTime;
+                    timerInterval = setInterval(() => {
+                        timeElapsed--;
+                        updateTimerDisplay();
+                        
+                        // 发送时间到蓝牙设备
+                        sendBluetoothData(`time:${timeElapsed}`);
+                        
+                        // 倒计时结束
+                        if (timeElapsed <= 0) {
+                            clearInterval(timerInterval);
+                            timerInterval = null;
+                            isPlaying = false;
+                            speak('speech_time_out');
+                            alert(translate('speech_time_out'));
+                            
+                            // 发送时间到信息到蓝牙设备
+                            sendBluetoothData("timeout");
+                        } 
+                        // 剩余10秒提醒
+                        else if (timeElapsed === 10) {
+                            speak('speech_time_remaining');
+                        }
+                    }, 1000);
+                } else {
+                    // 正向计时模式
+                    timerInterval = setInterval(() => {
+                        timeElapsed++;
+                        updateTimerDisplay();
+                        
+                        // 发送时间到蓝牙设备
+                        sendBluetoothData(`time:${timeElapsed}`);
+                    }, 1000);
+                }
+            }
+            
+            // 更新计时器显示
+            function updateTimerDisplay() {
+                timerDisplay.textContent = formatTime(timeElapsed);
+            }
+            
+            // 格式化时间显示
+            function formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+            
+            // 切换计时模式
+            function toggleTimerMode() {
+                isCountdown = !isCountdown;
+                
+                if (isCountdown) {
+                    timerToggle.querySelector('span').textContent = translate('countdown');
+                    countdownSettings.classList.remove('hidden');
+                    countdownSettings.classList.add('flex');
+                    speak('speech_timer_countdown');
+                } else {
+                    timerToggle.querySelector('span').textContent = translate('countdown');
+                    countdownSettings.classList.remove('flex');
+                    countdownSettings.classList.add('hidden');
+                    speak('speech_timer_stopwatch');
+                }
+                
+                // 如果游戏正在进行，重启计时器
+                if (isPlaying) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    startTimer();
+                }
+                
+                // 发送计时模式切换信息到蓝牙设备
+                sendBluetoothData(`timer:${isCountdown ? 'countdown' : 'stopwatch'}`);
+            }
+            
+            // 切换语音功能
+            function toggleSpeech() {
+                speechEnabled = !speechEnabled;
+                
+                if (speechEnabled) {
+                    toggleSpeechBtn.innerHTML = '<i class="fa fa-volume-up mr-1"></i> <span data-i18n="speech_toggle">语音开关</span>';
+                    updateInterfaceLanguage(); // 刷新按钮文本
+                    speak('speech_speech_on');
+                } else {
+                    toggleSpeechBtn.innerHTML = '<i class="fa fa-volume-off mr-1"></i> <span data-i18n="speech_toggle">语音开关</span>';
+                    updateInterfaceLanguage(); // 刷新按钮文本
+                    // 停止任何正在播放的语音
+                    speechSynthesis.cancel();
+                }
+                
+                // 发送语音模式切换信息到蓝牙设备
+                sendBluetoothData(`speech:${speechEnabled ? 'on' : 'off'}`);
+            }
+            
+            // 设置难度
+            function setDifficulty(difficulty) {
+                currentDifficulty = parseInt(difficulty);
+                
+                // 更新按钮样式
+                difficultyBtns.forEach(btn => {
+                    btn.classList.remove('ring-2', 'ring-offset-2', 'ring-primary');
+                });
+                event.currentTarget.classList.add('ring-2', 'ring-offset-2', 'ring-primary');
+                
+                // 语音提示难度
+                speak('speech_difficulty_selected', { difficulty: currentDifficulty });
+                
+                // 如果游戏不在进行中，开始新游戏
+                if (!isPlaying) {
+                    startNewGame();
+                }
+                
+                // 发送难度设置信息到蓝牙设备
+                sendBluetoothData(`difficulty:${currentDifficulty}`);
+            }
+            
+            // 保存成绩到本地存储
+            function saveScore() {
+                const playerName = playerNameInput.value.trim() || translate('your_name');
+                const timeInSeconds = timeElapsed;
+                const difficulty = currentDifficulty;
+                
+                // 从本地存储获取现有成绩
+                let scores = JSON.parse(localStorage.getItem('sudokuScores') || '[]');
+                
+                // 添加新成绩，包含错误次数
+                scores.push({
+                    name: playerName,
+                    time: timeInSeconds,
+                    difficulty: difficulty,
+                    errors: errorCount, // 保存错误次数
+                    date: new Date().toISOString()
+                });
+                
+                // 保存回本地存储
+                localStorage.setItem('sudokuScores', JSON.stringify(scores));
+                
+                // 隐藏胜利模态框
+                winModal.classList.add('hidden');
+                
+                // 语音提示
+                speak('speech_score_saved');
+                
+                // 显示排行榜
+                showRanking();
+                
+                // 发送成绩信息到蓝牙设备
+                sendBluetoothData(`score:${playerName},${timeInSeconds},${errorCount}`);
+            }
+            
+            // 显示排行榜
+            function showRanking() {
+                const selectedDifficulty = rankingDifficulty.value;
+                
+                // 从本地存储获取成绩
+                let scores = JSON.parse(localStorage.getItem('sudokuScores') || '[]');
+                
+                // 根据选择的难度筛选成绩
+                if (selectedDifficulty !== 'all') {
+                    scores = scores.filter(score => score.difficulty === parseInt(selectedDifficulty));
+                }
+                
+                // 按时间排序（升序，时间越短越好），时间相同则按错误次数排序
+                scores.sort((a, b) => {
+                    if (a.time === b.time) {
+                        return a.errors - b.errors; // 错误次数少的排在前面
+                    }
+                    return a.time - b.time;
+                });
+                
+                // 只显示前10名
+                const topScores = scores.slice(0, 10);
+                
+                // 更新排行榜显示
+                rankingList.innerHTML = '';
+                
+                if (topScores.length === 0) {
+                    rankingList.innerHTML = `<div class="text-center py-4 text-gray-500">${translate('no_saves')}</div>`;
+                    return;
+                }
+                
+                topScores.forEach((score, index) => {
+                    const scoreEl = document.createElement('div');
+                    scoreEl.className = 'flex justify-between items-center p-2 border-b border-gray-100';
+                    
+                    // 前三名添加特殊样式
+                    let rankClass = '';
+                    if (index === 0) rankClass = 'text-yellow-500 font-bold';
+                    else if (index === 1) rankClass = 'text-gray-400 font-bold';
+                    else if (index === 2) rankClass = 'text-amber-700 font-bold';
+                    
+                    scoreEl.innerHTML = `
+                        <div class="flex items-center">
+                            <span class="w-8 ${rankClass}">#${index + 1}</span>
+                            <span class="ml-2">${score.name}</span>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="mr-2 text-sm px-2 py-1 bg-gray-100 rounded">${difficultyNames[score.difficulty]}</span>
+                            <span class="mr-4 font-medium">${formatTime(score.time)}</span>
+                            <span class="text-danger text-sm flex items-center">
+                                <i class="fa fa-times-circle mr-1"></i> ${score.errors}
+                            </span>
+                        </div>
+                    `;
+                    
+                    rankingList.appendChild(scoreEl);
+                });
+                
+                // 显示排行榜模态框
+                rankingModal.classList.remove('hidden');
+            }
+            
+            // ==================== 存档功能实现 ====================
+            
+            // 初始化存档系统
+            function initArchives() {
+                // 从本地存储加载存档
+                const savedArchives = localStorage.getItem('sudokuArchives');
+                if (savedArchives) {
+                    archives = JSON.parse(savedArchives);
+                } else {
+                    archives = [];
+                }
+            }
+            
+            // 保存当前游戏状态到存档
+            function saveCurrentGame(archiveName = null) {
+                if (!isPlaying) {
+                    speak('speech_save_first');
+                    return false;
+                }
+                
+                // 生成存档名称（如果未提供）
+                const name = archiveName || `${translate('sudoku_challenge')} ${new Date().toLocaleString()}`;
+                
+                // 停止计时器以便保存当前时间
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                }
+                
+                // 创建存档数据
+                const newArchive = {
+                    id: Date.now(), // 使用时间戳作为唯一ID
+                    name: name,
+                    difficulty: currentDifficulty,
+                    difficultyName: difficultyNames[currentDifficulty],
+                    timeElapsed: timeElapsed,
+                    errorCount: errorCount,
+                    isCountdown: isCountdown,
+                    countdownTime: countdownTime,
+                    boardState: JSON.parse(JSON.stringify(sudokuBoard)),
+                    originalBoard: JSON.parse(JSON.stringify(originalBoard)),
+                    solutionBoard: JSON.parse(JSON.stringify(solutionBoard)),
+                    savedAt: new Date().toISOString()
+                };
+                
+                // 如果有当前存档，先删除它
+                if (currentArchiveId) {
+                    deleteArchive(currentArchiveId, false);
+                }
+                
+                // 检查是否超过最大存档数量
+                if (archives.length >= MAX_ARCHIVES) {
+                    // 删除最早的存档
+                    archives.shift();
+                }
+                
+                // 添加新存档
+                archives.push(newArchive);
+                currentArchiveId = newArchive.id;
+                
+                // 保存到本地存储
+                localStorage.setItem('sudokuArchives', JSON.stringify(archives));
+                
+                // 重启计时器
+                if (isPlaying) {
+                    startTimer();
+                }
+                
+                // 更新存档列表UI
+                updateArchiveList();
+                
+                speak('speech_save_named', { name });
+                return true;
+            }
+            
+            // 加载存档
+            function loadArchive(archiveId) {
+                // 查找存档
+                const archive = archives.find(a => a.id === archiveId);
+                if (!archive) {
+                    speak('speech_load_failed');
+                    return false;
+                }
+                
+                // 停止当前计时器
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                
+                // 恢复游戏状态
+                currentDifficulty = archive.difficulty;
+                timeElapsed = archive.timeElapsed;
+                errorCount = archive.errorCount;
+                isCountdown = archive.isCountdown;
+                countdownTime = archive.countdownTime;
+                sudokuBoard = JSON.parse(JSON.stringify(archive.boardState));
+                originalBoard = JSON.parse(JSON.stringify(archive.originalBoard));
+                solutionBoard = JSON.parse(JSON.stringify(archive.solutionBoard));
+                currentArchiveId = archive.id;
+                
+                // 更新UI
+                updateBoardDisplay();
+                updateErrorCount();
+                updateTimerDisplay();
+                
+                // 更新难度按钮状态
+                difficultyBtns.forEach(btn => {
+                    btn.classList.remove('ring-2', 'ring-offset-2', 'ring-primary');
+                    if (parseInt(btn.dataset.difficulty) === currentDifficulty) {
+                        btn.classList.add('ring-2', 'ring-offset-2', 'ring-primary');
+                    }
+                });
+                
+                // 更新计时器模式UI
+                if (isCountdown) {
+                    timerToggle.querySelector('span').textContent = translate('countdown');
+                    countdownSettings.classList.remove('hidden');
+                    countdownSettings.classList.add('flex');
+                    countdownInput.value = Math.floor(countdownTime / 60);
+                } else {
+                    timerToggle.querySelector('span').textContent = translate('countdown');
+                    countdownSettings.classList.remove('flex');
+                    countdownSettings.classList.add('hidden');
+                }
+                
+                // 开始计时
+                isPlaying = true;
+                startTimer();
+                
+                // 关闭存档模态框
+                archiveModal.classList.add('hidden');
+                
+                speak('speech_loaded_save', { name: archive.name });
+                return true;
+            }
+            
+            // 删除存档
+            function deleteArchive(archiveId, updateUI = true) {
+                const initialLength = archives.length;
+                archives = archives.filter(a => a.id !== archiveId);
+                
+                // 如果删除的是当前加载的存档
+                if (archiveId === currentArchiveId) {
+                    currentArchiveId = null;
+                }
+                
+                // 保存到本地存储
+                localStorage.setItem('sudokuArchives', JSON.stringify(archives));
+                
+                // 更新UI
+                if (updateUI) {
+                    updateArchiveList();
+                    speak('speech_save_deleted');
+                }
+                
+                return initialLength > archives.length;
+            }
+            
+            // 更新存档列表UI
+            function updateArchiveList() {
+                archiveList.innerHTML = '';
+                
+                if (archives.length === 0) {
+                    noArchivesEl.classList.remove('hidden');
+                    return;
+                }
+                
+                noArchivesEl.classList.add('hidden');
+                
+                // 按保存时间排序（最新的在前）
+                const sortedArchives = [...archives].sort((a, b) => 
+                    new Date(b.savedAt) - new Date(a.savedAt)
+                );
+                
+                sortedArchives.forEach(archive => {
+                    const archiveEl = document.createElement('div');
+                    archiveEl.className = 'archive-item';
+                    
+                    // 格式化保存时间
+                    const savedDate = new Date(archive.savedAt);
+                    const formattedDate = savedDate.toLocaleString();
+                    
+                    // 当前加载的存档添加特殊标记
+                    const isCurrent = archive.id === currentArchiveId;
+                    const currentMarker = isCurrent ? 
+                        `<span class="ml-2 text-xs bg-primary text-white px-1.5 py-0.5 rounded">${translate('current')}</span>` : '';
+                    
+                    archiveEl.innerHTML = `
+                        <div class="archive-info">
+                            <div class="font-medium">${archive.name} ${currentMarker}</div>
+                            <div class="text-sm text-gray-500">
+                                ${translate('difficulty')}: ${archive.difficultyName} | 
+                                ${translate('time_spent')}: ${formatTime(archive.timeElapsed)} | 
+                                ${translate('error_count')}: ${archive.errorCount} |
+                                ${translate('saved_at')}: ${formattedDate}
+                            </div>
+                        </div>
+                        <div class="archive-actions">
+                            <button class="archive-btn load-archive" data-id="${archive.id}" title="${translate('load')}">
+                                <i class="fa fa-play text-primary"></i>
+                            </button>
+                            <button class="archive-btn delete-archive" data-id="${archive.id}" title="${translate('delete')}">
+                                <i class="fa fa-trash text-danger"></i>
+                            </button>
+                        </div>
+                    `;
+                    
+                    archiveList.appendChild(archiveEl);
+                });
+                
+                // 添加加载和删除存档的事件监听
+                document.querySelectorAll('.load-archive').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const archiveId = parseInt(btn.dataset.id);
+                        loadArchive(archiveId);
+                    });
+                });
+                
+                document.querySelectorAll('.delete-archive').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const archiveId = parseInt(btn.dataset.id);
+                        if (confirm(translate('confirm_delete_save'))) {
+                            deleteArchive(archiveId);
+                        }
+                    });
+                });
+            }
+            
+            // 显示存档命名对话框
+            function showArchiveNameDialog() {
+                if (!isPlaying) {
+                    speak('speech_save_first');
+                    return;
+                }
+                
+                archiveNameInput.value = `${translate('sudoku_challenge')} ${difficultyNames[currentDifficulty]} ${new Date().toLocaleDateString()}`;
+                archiveModal.classList.add('hidden');
+                archiveNameModal.classList.remove('hidden');
+                archiveNameInput.focus();
+            }
+            
+            // ==================== 蓝牙相关函数 ====================
+            
+            // 请求蓝牙设备
+            function requestBluetoothDevice() {
+                // 显示加载状态
+                bluetoothDevices.innerHTML = '';
+                bluetoothLoading.classList.remove('hidden');
+                bluetoothError.classList.add('hidden');
+                bluetoothModal.classList.remove('hidden');
+                
+                // 搜索蓝牙设备选项 - 针对ESP32优化
+                const options = {
+                    acceptAllDevices: true,  // 接受所有设备，因为ESP32可能有不同名称
+                    optionalServices: [ESP32_SERVICE_UUID]  // 尝试连接ESP32服务
+                };
+                
+                // 请求蓝牙设备
+                navigator.bluetooth.requestDevice(options)
+                .then(device => {
+                    console.log('找到设备:', device.name);
+                    // 添加设备到列表
+                    addBluetoothDeviceToList(device);
+                })
+                .catch(error => {
+                    console.error('蓝牙设备请求错误:', error);
+                    bluetoothLoading.classList.add('hidden');
+                    bluetoothError.classList.remove('hidden');
+                    speak('speech_bluetooth_failed');
+                });
+            }
+            
+            // 添加蓝牙设备到列表
+            function addBluetoothDeviceToList(device) {
+                bluetoothLoading.classList.add('hidden');
+                
+                const deviceItem = document.createElement('div');
+                deviceItem.className = 'p-3 border rounded-lg hover:bg-gray-100 cursor-pointer transition-colors';
+                deviceItem.innerHTML = `
+                    <div class="font-medium">${device.name || translate('unknown_device')}</div>
+                    <div class="text-sm text-gray-500">${device.id}</div>
+                `;
+                
+                deviceItem.addEventListener('click', () => connectToDevice(device));
+                bluetoothDevices.appendChild(deviceItem);
+            }
+            
+            // 连接到蓝牙设备
+            function connectToDevice(device) {
+                // 显示加载状态
+                bluetoothLoading.classList.remove('hidden');
+                bluetoothDevices.innerHTML = '';
+                
+                device.addEventListener('gattserverdisconnected', handleDisconnection);
+                
+                // 连接到GATT服务器
+                device.gatt.connect()
+                .then(server => {
+                    bluetoothServer = server;
+                    console.log('连接到GATT服务器');
+                    // 获取ESP32服务
+                    return server.getPrimaryService(ESP32_SERVICE_UUID);
+                })
+                .then(service => {
+                    console.log('找到服务:', service.uuid);
+                    // 获取特征
+                    return service.getCharacteristic(ESP32_CHARACTERISTIC_UUID);
+                })
+                .then(characteristic => {
+                    console.log('找到特征:', characteristic.uuid);
+                    bluetoothDevice = device;
+                    bluetoothCharacteristic = characteristic;
+                    
+                    // 启用通知（如果需要接收数据）
+                    return characteristic.startNotifications();
+                })
+                .then(() => {
+                    // 设置通知事件监听
+                    bluetoothCharacteristic.addEventListener('characteristicvaluechanged', handleCharacteristicValueChanged);
+                    
+                    // 更新UI
+                    isBluetoothConnected = true;
+                    updateBluetoothUI();
+                    bluetoothModal.classList.add('hidden');
+                    speak('speech_bluetooth_connected', { device: bluetoothDevice.name || translate('bluetooth_device') });
+                })
+                .catch(error => {
+                    console.error('蓝牙连接错误:', error);
+                    bluetoothLoading.classList.add('hidden');
+                    bluetoothError.classList.remove('hidden');
+                    speak('speech_bluetooth_failed');
+                    
+                    // 尝试回退到通用服务
+                    if (error.message.includes('Service not found')) {
+                        tryGenericBluetoothConnection(device);
+                    }
+                });
+            }
+            
+            // 尝试通用蓝牙服务连接
+            function tryGenericBluetoothConnection(device) {
+                // 尝试连接通用服务
+                const GENERIC_SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
+                const GENERIC_CHARACTERISTIC_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
+                
+                device.gatt.connect()
+                .then(server => {
+                    bluetoothServer = server;
+                    return server.getPrimaryService(GENERIC_SERVICE_UUID);
+                })
+                .then(service => {
+                    return service.getCharacteristic(GENERIC_CHARACTERISTIC_UUID);
+                })
+                .then(characteristic => {
+                    bluetoothDevice = device;
+                    bluetoothCharacteristic = characteristic;
+                    
+                    // 启用通知
+                    return characteristic.startNotifications();
+                })
+                .then(() => {
+                    bluetoothCharacteristic.addEventListener('characteristicvaluechanged', handleCharacteristicValueChanged);
+                    
+                    isBluetoothConnected = true;
+                    updateBluetoothUI();
+                    bluetoothModal.classList.add('hidden');
+                    speak('speech_bluetooth_generic');
+                })
+                .catch(genericError => {
+                    console.error('通用蓝牙服务连接错误:', genericError);
+                });
+            }
+            
+            // 处理蓝牙设备断开连接
+            function handleDisconnection() {
+                updateBluetoothUI(false);
+                speak('speech_bluetooth_disconnected');
+            }
+            
+            // 处理接收到的蓝牙数据
+            function handleCharacteristicValueChanged(event) {
+                const value = event.target.value;
+                if (!value) return;
+                
+                // 解码接收到的数据
+                const decoder = new TextDecoder();
+                const data = decoder.decode(value);
+                
+                console.log('接收到蓝牙数据:', data);
+                
+                // 根据接收到的数据执行相应操作
+                processBluetoothCommand(data);
+            }
+            
+            // 处理蓝牙命令
+            function processBluetoothCommand(data) {
+                try {
+                    // 简单的命令处理 - 根据你的ESP32发送的数据格式进行调整
+                    const command = data.trim().toLowerCase();
+                    
+                    if (command === 'play') {
+                        speak(translate('speech_welcome'));
+                    } else if (command === 'pause') {
+                        speechSynthesis.cancel();
+                    } else if (command.startsWith('vol:')) {
+                        const volume = parseInt(command.split(':')[1]);
+                        // 这里可以设置音量
+                    } else if (command.startsWith('lang:')) {
+                        const lang = command.split(':')[1];
+                        if (translations[lang]) {
+                            switchLanguage(lang);
+                        }
+                    } else {
+                        // 尝试将命令作为数字输入
+                        const num = parseInt(command);
+                        if (!isNaN(num) && num >= 1 && num <= 9) {
+                            inputNumber(num);
+                        }
+                    }
+                } catch (error) {
+                    console.error('处理蓝牙命令错误:', error);
+                }
+            }
+            
+            // 发送数据到蓝牙设备
+            function sendBluetoothData(data) {
+                if (!isBluetoothConnected || !bluetoothCharacteristic) {
+                    console.warn('蓝牙未连接，无法发送数据');
+                    return;
+                }
+                
+                // 确保数据是字符串
+                const dataStr = typeof data === 'string' ? data : JSON.stringify(data);
+                
+                // 编码数据为UTF-8
+                const encoder = new TextEncoder();
+                const encodedData = encoder.encode(dataStr);
+                
+                console.log('发送蓝牙数据:', dataStr);
+                
+                // 发送数据
+                bluetoothCharacteristic.writeValue(encodedData)
+                .then(() => {
+                    console.log('数据发送成功');
+                })
+                .catch(error => {
+                    console.error('蓝牙发送数据错误:', error);
+                    speak('speech_bluetooth_send_failed');
+                });
+            }
+            
+            // 更新蓝牙UI状态
+            function updateBluetoothUI(connected = isBluetoothConnected) {
+                isBluetoothConnected = connected;
+                
+                if (connected) {
+                    bluetoothBtn.querySelector('span').textContent = translate('bluetooth_disconnect');
+                    bluetoothBtn.classList.remove('bluetooth-disconnected');
+                    bluetoothBtn.classList.add('bluetooth-connected');
+                    
+                    // 显示设备名称
+                    let statusText = `<i class="fa fa-bluetooth text-green-500 mr-1"><i class="fa fa-bluetooth text-green-500 mr-1"></i>`;
+                    statusText += `<span>${translate('connected_to')} ${bluetoothDevice?.name || translate('bluetooth_device')}</span>`;
+                    
+                    bluetoothStatus.innerHTML = statusText;
+                    bluetoothStatus.classList.remove('hidden');
+                    bluetoothStatus.classList.add('flex');
+                } else {
+                    bluetoothBtn.querySelector('span').textContent = translate('bluetooth_connect');
+                    bluetoothBtn.classList.remove('bluetooth-connected');
+                    bluetoothBtn.classList.add('bluetooth-disconnected');
+                    bluetoothStatus.innerHTML = `<i class="fa fa-bluetooth text-gray-500 mr-1"></i><span>${translate('not_connected')}</span>`;
+                    
+                    // 如果之前已连接，则显示状态
+                    if (bluetoothDevice) {
+                        bluetoothStatus.classList.remove('hidden');
+                        bluetoothStatus.classList.add('flex');
+                    }
+                }
+            }
+            
+            // 断开蓝牙连接
+            function disconnectBluetooth() {
+                if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+                    bluetoothDevice.gatt.disconnect();
+                }
+                updateBluetoothUI(false);
+                speak('speech_bluetooth_disconnected');
+            }
+            
+            // 事件监听
+            startBtn.addEventListener('click', startNewGame);
+            resetBtn.addEventListener('click', resetGame);
+            eraseBtn.addEventListener('click', eraseNumber);
+            timerToggle.addEventListener('click', toggleTimerMode);
+            toggleSpeechBtn.addEventListener('click', toggleSpeech);
+            saveScoreBtn.addEventListener('click', saveScore);
+            rankingBtn.addEventListener('click', showRanking);
+            closeRankingBtn.addEventListener('click', () => {
+                rankingModal.classList.add('hidden');
+            });
+            rankingDifficulty.addEventListener('change', showRanking);
+            
+            // 存档相关事件监听
+            saveBtn.addEventListener('click', showArchiveNameDialog);
+            loadBtn.addEventListener('click', () => {
+                updateArchiveList();
+                archiveModal.classList.remove('hidden');
+            });
+            closeArchiveBtn.addEventListener('click', () => {
+                archiveModal.classList.add('hidden');
+            });
+            newArchiveBtn.addEventListener('click', showArchiveNameDialog);
+            cancelArchiveNameBtn.addEventListener('click', () => {
+                archiveNameModal.classList.add('hidden');
+                if (isPlaying) {
+                    archiveModal.classList.remove('hidden');
+                }
+            });
+            confirmArchiveNameBtn.addEventListener('click', () => {
+                const archiveName = archiveNameInput.value.trim() || 
+                    `${translate('sudoku_challenge')} ${new Date().toLocaleString()}`;
+                if (saveCurrentGame(archiveName)) {
+                    archiveNameModal.classList.add('hidden');
+                }
+            });
+            
+            // 蓝牙相关事件监听
+            bluetoothBtn.addEventListener('click', () => {
+                if (isBluetoothConnected) {
+                    disconnectBluetooth();
+                } else {
+                    // 检查浏览器是否支持Web Bluetooth API
+                    if (!navigator.bluetooth) {
+                        alert(translate('bluetooth_not_supported'));
+                        return;
+                    }
+                    requestBluetoothDevice();
+                }
+            });
+            
+            closeBluetoothBtn.addEventListener('click', () => {
+                bluetoothModal.classList.add('hidden');
+            });
+            
+            // 数字键盘事件
+            numberKeys.forEach(key => {
+                key.addEventListener('click', () => {
+                    const number = parseInt(key.dataset.number);
+                    inputNumber(number);
+                });
+            });
+            
+            // 难度选择事件
+            difficultyBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setDifficulty(btn.dataset.difficulty);
+                });
+            });
+            
+            // 语言切换事件
+            languageBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    switchLanguage(btn.dataset.lang);
+                });
+            });
+            
+            // 键盘输入支持
+            document.addEventListener('keydown', (e) => {
+                // 数字键 1-9
+                if (e.key >= '1' && e.key <= '9') {
+                    inputNumber(parseInt(e.key));
+                }
+                // 删除键
+                else if (e.key === 'Backspace' || e.key === 'Delete') {
+                    eraseNumber();
+                }
+            });
+            
+            // 点击模态框外部关闭
+            winModal.addEventListener('click', (e) => {
+                if (e.target === winModal) {
+                    winModal.classList.add('hidden');
+                }
+            });
+            
+            rankingModal.addEventListener('click', (e) => {
+                if (e.target === rankingModal) {
+                    rankingModal.classList.add('hidden');
+                }
+            });
+            
+            bluetoothModal.addEventListener('click', (e) => {
+                if (e.target === bluetoothModal) {
+                    bluetoothModal.classList.add('hidden');
+                }
+            });
+            
+            archiveModal.addEventListener('click', (e) => {
+                if (e.target === archiveModal) {
+                    archiveModal.classList.add('hidden');
+                }
+            });
+            
+            archiveNameModal.addEventListener('click', (e) => {
+                if (e.target === archiveNameModal) {
+                    archiveNameModal.classList.add('hidden');
+                }
+            });
+            
+            // 添加缺失的翻译键
+            translations['zh-CN']['current'] = "当前";
+            translations['zh-CN']['saved_at'] = "保存于";
+            translations['zh-CN']['confirm_delete_save'] = "确定要删除这个存档吗？";
+            translations['zh-CN']['unknown_device'] = "未知设备";
+            translations['zh-CN']['connected_to'] = "已连接";
+            translations['zh-CN']['bluetooth_device'] = "蓝牙设备";
+            translations['zh-CN']['bluetooth_disconnect'] = "断开蓝牙";
+            translations['zh-CN']['bluetooth_not_supported'] = "您的浏览器不支持蓝牙功能，请使用最新版Chrome浏览器。";
+            
+            translations['en']['current'] = "Current";
+            translations['en']['saved_at'] = "Saved at";
+            translations['en']['confirm_delete_save'] = "Are you sure you want to delete this save?";
+            translations['en']['unknown_device'] = "Unknown device";
+            translations['en']['connected_to'] = "Connected to";
+            translations['en']['bluetooth_device'] = "Bluetooth device";
+            translations['en']['bluetooth_disconnect'] = "Disconnect";
+            translations['en']['bluetooth_not_supported'] = "Your browser does not support Bluetooth. Please use the latest Chrome browser.";
+            
+            translations['zh-YUE']['current'] = "當前";
+            translations['zh-YUE']['saved_at'] = "保存於";
+            translations['zh-YUE']['confirm_delete_save'] = "確定要刪除呢個存檔嗎？";
+            translations['zh-YUE']['unknown_device'] = "未知設備";
+            translations['zh-YUE']['connected_to'] = "已連接到";
+            translations['zh-YUE']['bluetooth_device'] = "藍牙設備";
+            translations['zh-YUE']['bluetooth_disconnect'] = "斷開藍牙";
+            translations['zh-YUE']['bluetooth_not_supported'] = "你嘅瀏覽器唔支持藍牙功能，請使用最新版Chrome瀏覽器。";
+            
+            // 初始化难度名称映射
+            let difficultyNames = {
+                1: translate('difficulty_1'),
+                2: translate('difficulty_2'),
+                3: translate('difficulty_3'),
+                4: translate('difficulty_4'),
+                5: translate('difficulty_5')
+            };
+            
+            // 初始化游戏、语音和存档系统
+            initSpeech();
+            initializeBoard();
+            initArchives();
+            // 默认选中中等难度(3级)
+            difficultyBtns[2].classList.add('ring-2', 'ring-offset-2', 'ring-primary');
+            
+            // 初始语音提示
+            setTimeout(() => {
+                speak('speech_welcome');
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
